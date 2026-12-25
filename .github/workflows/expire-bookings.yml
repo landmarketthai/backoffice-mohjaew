@@ -2,7 +2,11 @@ name: Expire pending bookings
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    # Every 15 min (was 5): each run wakes the Neon compute, which then
+    # stays up ~5 min, so 5-min runs would keep it awake all month and exceed the
+    # Free plan compute quota. Lapsed holds still free on time:
+    # create_booking and get_open_slots ignore them; this job is cleanup.
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 jobs:

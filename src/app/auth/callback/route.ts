@@ -1,59 +1,60 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isAdminEmail } from "@/lib/env";
+import { dbPool } from "@/lib/db/pool";
+import {
+  ADMIN_SESSION_COOKIE,
+  ADMIN_SESSION_TTL_SECONDS,
+  hashMagicToken,
+  safeNextPath,
+  sessionSecret,
+  signSession,
+} from "@/lib/admin-session";
 
-// Exchanges the magic-link code for a session cookie, then lands on `next`.
-// Cookies must be set on the redirect response directly — using supabaseServer()
-// (which binds to cookies() from next/headers) drops them when a new
-// NextResponse is returned.
+export const runtime = "nodejs";
+
+// Consumes a single-use magic-link token, sets the admin session cookie on
+// the redirect response, then lands on `next` (internal paths only).
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
-  const code = url.searchParams.get("code");
-  const rawNext = url.searchParams.get("next") ?? "/admin";
+  const token = url.searchParams.get("token");
+  const safeNext = safeNextPath(url.searchParams.get("next"));
+  const secret = sessionSecret();
 
-  // Prevent open redirect: only allow internal paths.
-  const safeNext =
-    rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/admin";
-
-  if (!code) {
-    return NextResponse.redirect(
-      new URL("/admin/login?error=otp_expired", url.origin),
-    );
+  if (!secret) {
+    return NextResponse.redirect(new URL("/admin/login?setup=missing-env", url.origin));
+  }
+  if (!token) {
+    return NextResponse.redirect(new URL("/admin/login?error=otp_expired", url.origin));
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return NextResponse.redirect(
-      new URL("/admin/login?setup=missing-env", url.origin),
+  // Atomic single use: only one request can flip used_at for a live token.
+  let email: string | null = null;
+  try {
+    const { rows } = await dbPool().query(
+      `update public.admin_login_tokens
+          set used_at = now()
+        where token_hash = $1 and used_at is null and expires_at > now()
+        returning email`,
+      [hashMagicToken(token)],
     );
+    email = rows[0]?.email ?? null;
+  } catch {
+    email = null;
+  }
+  if (!email) {
+    return NextResponse.redirect(new URL("/admin/login?error=otp_expired", url.origin));
+  }
+  if (!isAdminEmail(email)) {
+    return NextResponse.redirect(new URL("/admin/login?error=unauthorized", url.origin));
   }
 
-  // Build the redirect response first so setAll can write cookies onto it.
   const response = NextResponse.redirect(new URL(safeNext, url.origin));
-
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(
-        cookiesToSet: { name: string; value: string; options?: object }[],
-      ) {
-        cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options),
-        );
-      },
-    },
+  response.cookies.set(ADMIN_SESSION_COOKIE, signSession(email, secret), {
+    httpOnly: true,
+    secure: url.protocol === "https:",
+    sameSite: "lax",
+    path: "/",
+    maxAge: ADMIN_SESSION_TTL_SECONDS,
   });
-
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-
-  if (error) {
-    return NextResponse.redirect(
-      new URL("/admin/login?error=otp_expired", url.origin),
-    );
-  }
-
   return response;
 }

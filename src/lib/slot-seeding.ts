@@ -1,7 +1,7 @@
 // Shared, idempotent slot-seeding logic. Seed-only: never creates a booking,
 // never overwrites an existing slot's capacity/is_open/label. Both the admin
 // "สร้างรอบเซสชัน" action and the ensure-slot-horizon cron call this.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataClient } from "./supabase/admin.ts";
 
 /** Bangkok calendar date when customer availability switches to session windows.
  *  Must match supabase/migrations/0009_queue_session_cutover.sql. */
@@ -112,7 +112,7 @@ export function filterCustomerAvailableSlots<
 // Idempotent: ON CONFLICT DO NOTHING on the (booking_date, start_time,
 // end_time) unique key means re-seeding a date is always a safe no-op —
 // existing capacity/is_open/label are never touched.
-export async function seedSlotsForDate(db: SupabaseClient, date: string): Promise<void> {
+export async function seedSlotsForDate(db: DataClient, date: string): Promise<void> {
   await db.from("booking_slots").upsert(defaultSlotRows(date), {
     onConflict: "booking_date,start_time,end_time",
     ignoreDuplicates: true,
@@ -122,7 +122,7 @@ export async function seedSlotsForDate(db: SupabaseClient, date: string): Promis
 // Seeds the rolling horizon (Bangkok today .. today + days - 1) with default
 // session slots. Only inserts what's missing; existing slots are left untouched.
 export async function ensureSlotHorizon(
-  db: SupabaseClient,
+  db: DataClient,
   now: Date = new Date(),
   days: number = SEED_HORIZON_DAYS,
 ): Promise<{ startDate: string; endDate: string; createdCount: number }> {

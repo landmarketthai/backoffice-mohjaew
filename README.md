@@ -1,5 +1,15 @@
 # Backoffice หมอแจว
 
+> **Infrastructure (Neon migration branch):** data lives in **Neon PostgreSQL**
+> (`DATABASE_URL`, pooled), files in a **private Vercel Blob** store, and admin
+> sign-in is an in-app magic link (`ADMIN_SESSION_SECRET`, Resend). Supabase is
+> no longer a runtime dependency. `supabase/migrations/` keeps its name and is
+> applied unchanged after `supabase/neon/0000_neon_bootstrap.sql`. Data access
+> goes through `src/lib/db/postgrest-compat.ts`, which runs the same
+> `.from()` / `.rpc()` calls as plain SQL; see its header for the supported
+> surface. One-off file copy: `scripts/migrate-storage-to-blob.ts`.
+
+
 ระบบจองคิวปรึกษาหมอแจว — Booking Core กลางที่ Website / LINE / Facebook / Instagram
 จะพาลูกค้าเข้ามาจองผ่านฐานข้อมูลและ logic ชุดเดียวกัน
 

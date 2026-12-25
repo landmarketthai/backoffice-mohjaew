@@ -82,31 +82,11 @@ try {
   const client = pgServer.getPgClient(DB_NAME, "127.0.0.1");
   await client.connect();
 
-  console.log("[test-pg-embedded] creating Supabase-convention roles (anon/authenticated/service_role)...");
-  await client.query(`
-    do $$
-    begin
-      if not exists (select from pg_roles where rolname = 'anon') then
-        create role anon nologin;
-      end if;
-      if not exists (select from pg_roles where rolname = 'authenticated') then
-        create role authenticated nologin;
-      end if;
-      if not exists (select from pg_roles where rolname = 'service_role') then
-        create role service_role nologin bypassrls;
-      end if;
-    end $$;
-  `);
-
-  console.log("[test-pg-embedded] stubbing storage.buckets (0001 inserts into it)...");
-  await client.query(`
-    create schema if not exists storage;
-    create table if not exists storage.buckets (
-      id text primary key,
-      name text not null,
-      public boolean not null default false
-    );
-  `);
+  // Same bootstrap the Neon production database gets (roles referenced by
+  // migration GRANTs + storage.buckets stub + UTC), so this run also proves
+  // supabase/neon/0000_neon_bootstrap.sql applies cleanly.
+  console.log("[test-pg-embedded] applying supabase/neon/0000_neon_bootstrap.sql...");
+  await client.query(readFileSync(join(SUPABASE_DIR, "neon", "0000_neon_bootstrap.sql"), "utf8"));
 
   const baseMigrations = [
     "0001_init.sql",
@@ -219,7 +199,8 @@ try {
   await applyMigration("0018_guard_manual_review_booking_override.sql");
   await applyMigration("0019_recover_provider_duplicate_slip.sql");
   await applyMigration("0020_preview_notification_isolation.sql");
-  console.log("[test-pg-embedded] booking/payment migrations through 0020 applied successfully.");
+  await applyMigration("0021_admin_login_tokens.sql");
+  console.log("[test-pg-embedded] booking/payment migrations through 0021 applied successfully.");
 
   await client.end();
 

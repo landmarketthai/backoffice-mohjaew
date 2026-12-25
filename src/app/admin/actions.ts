@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { supabaseServer } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { ADMIN_SESSION_COOKIE } from "@/lib/admin-session";
 import { requireAdmin } from "@/lib/auth";
 import { mapTransitionError } from "@/lib/confirm-error";
 import { notificationDeliveryScope } from "@/lib/env";
@@ -170,7 +171,7 @@ export async function updateStatus(formData: FormData) {
 }
 
 export async function signOut() {
-  const supabase = await supabaseServer();
-  await supabase.auth.signOut();
+  const cookieStore = await cookies();
+  cookieStore.delete(ADMIN_SESSION_COOKIE);
   redirect("/admin/login");
 }
