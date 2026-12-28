@@ -336,10 +336,12 @@ for (const field of ["body.status", "body.queue_number", "body.hold_expires_at",
 }
 
 // --- 6. Browser/client code never calls booking RPCs ------------------------
-const clientFiles = ["app/booking/BookingForm.tsx", "lib/supabase/client.ts"];
+// lib/supabase/client.ts (browser Supabase client) was removed in the Neon
+// move; the admin login page is now the only other browser-side data caller.
+const clientFiles = ["app/booking/BookingForm.tsx", "app/admin/login/page.tsx"];
 for (const f of clientFiles) {
   const src = read(f);
-  assert.doesNotMatch(src, /\.rpc\(/, `${f} must not call Supabase RPC`);
+  assert.doesNotMatch(src, /\.rpc\(/, `${f} must not call database RPC`);
   for (const fn of fns) {
     assert.doesNotMatch(src, new RegExp(fn), `${f} must not reference ${fn}`);
   }

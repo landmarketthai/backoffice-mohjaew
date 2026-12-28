@@ -2,7 +2,11 @@ name: Deliver team notifications
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    # Every 15 min (was 5): each run wakes the Neon compute, which then
+    # stays up ~5 min, so 5-min runs would keep it awake all month and exceed the
+    # Free plan compute quota. Team LINE notifications can therefore arrive
+    # up to ~15 min after the event.
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 jobs:

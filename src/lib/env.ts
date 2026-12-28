@@ -9,16 +9,11 @@ function required(name: string): string {
 
 // Public (safe for browser) ----------------------------------------------------
 export const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "";
-export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-export const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 // Server-only ------------------------------------------------------------------
 export const serverEnv = {
-  get supabaseUrl() {
-    return required("NEXT_PUBLIC_SUPABASE_URL");
-  },
-  get serviceRoleKey() {
-    return required("SUPABASE_SERVICE_ROLE_KEY");
+  get databaseUrl() {
+    return required("DATABASE_URL");
   },
   get lineChannelSecret() {
     return required("LINE_CHANNEL_SECRET");
@@ -75,7 +70,7 @@ export function slipVerificationEnabled(): boolean {
 
 export type NotificationDeliveryScope = "production" | "preview";
 
-/** Shared Supabase is used by Preview and Production; all Preview writes must stay non-deliverable by Production workers. */
+/** One shared database is used by Preview and Production; all Preview writes must stay non-deliverable by Production workers. */
 export function notificationDeliveryScope(): NotificationDeliveryScope {
   return process.env.VERCEL_ENV === "production" ? "production" : "preview";
 }

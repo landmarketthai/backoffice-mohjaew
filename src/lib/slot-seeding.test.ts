@@ -13,7 +13,7 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataClient } from "./supabase/admin.ts";
 import {
   DEFAULT_SESSION_SLOTS,
   SESSION_CUTOVER_DATE,
@@ -142,13 +142,13 @@ function makeFakeSlotsDb() {
 
 {
   const fake = makeFakeSlotsDb();
-  await seedSlotsForDate(fake as unknown as SupabaseClient, "2026-08-01");
+  await seedSlotsForDate(fake as unknown as DataClient, "2026-08-01");
   assert.equal(fake.upsertCalls.length, 1);
   const call = fake.upsertCalls[0];
   assert.equal(call.rows.length, 4, "must seed all 4 session slots for the date");
   assert.equal(fake.forbiddenCalls.length, 0);
 
-  await seedSlotsForDate(fake as unknown as SupabaseClient, "2026-08-01");
+  await seedSlotsForDate(fake as unknown as DataClient, "2026-08-01");
   assert.equal(fake.upsertCalls.length, 2);
   assert.equal(fake.forbiddenCalls.length, 0);
   for (const row of fake.upsertCalls[1].rows) {
@@ -163,16 +163,16 @@ function makeFakeSlotsDb() {
   const fake = makeFakeSlotsDb();
   const now = new Date("2026-08-01T10:00:00Z");
 
-  const first = await ensureSlotHorizon(fake as unknown as SupabaseClient, now);
+  const first = await ensureSlotHorizon(fake as unknown as DataClient, now);
   assert.equal(first.startDate, "2026-08-01");
   assert.equal(first.endDate, "2026-08-31");
   assert.equal(first.createdCount, 31 * 4, "first run must create all 31 days x 4 sessions");
 
-  const second = await ensureSlotHorizon(fake as unknown as SupabaseClient, now);
+  const second = await ensureSlotHorizon(fake as unknown as DataClient, now);
   assert.equal(second.createdCount, 0);
 
   const nextDay = new Date("2026-08-02T10:00:00Z");
-  const third = await ensureSlotHorizon(fake as unknown as SupabaseClient, nextDay);
+  const third = await ensureSlotHorizon(fake as unknown as DataClient, nextDay);
   assert.equal(third.createdCount, 4, "only the newly rolled-in day's 4 sessions should be created");
 }
 
